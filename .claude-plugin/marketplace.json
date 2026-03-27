@@ -1,0 +1,18 @@
+{
+  "name": "claude-agent-team",
+  "owner": {
+    "name": "kerwin77106"
+  },
+  "plugins": [
+    {
+      "name": "team-workflow",
+      "source": {
+        "source": "github",
+        "repo": "kerwin77106/Claude-Agent-Team"
+      },
+      "description": "AI Agent Team — Multi-Agent 軟體開發協作系統。支援 PM/SA/SE/DBA/PG 七角色動態組隊，涵蓋需求分析、架構設計、程式碼生成、三層審查完整 SDLC 流程。支援 Java/Python/TypeScript/C#/Go/PowerShell 多技術棧。",
+      "version": "2.0.0",
+      "keywords": ["team", "workflow", "agents", "multi-agent", "sdlc", "code-generation"]
+    }
+  ]
+}

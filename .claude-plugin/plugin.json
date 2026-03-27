@@ -1,0 +1,21 @@
+{
+  "name": "team-workflow",
+  "description": "AI Agent Team — 7 個 Skill 指令驅動的 Multi-Agent 軟體開發協作系統（team-start / team-design / team-build / team-review / team-run / team-status / team-sync）",
+  "version": "2.0.0",
+  "author": {
+    "name": "kerwin77106",
+    "url": "https://github.com/kerwin77106"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kerwin77106/Claude-Agent-Team.git"
+  },
+  "keywords": [
+    "multi-agent",
+    "sdlc",
+    "code-generation",
+    "architecture",
+    "code-review",
+    "team-workflow"
+  ]
+}

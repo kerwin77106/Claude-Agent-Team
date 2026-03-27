@@ -1,0 +1,20 @@
+# .spec/ 暫存目錄（每次任務產生，不需版控）
+.spec/
+
+# Claude Code 本地設定
+.claude/
+
+# 個人專案管理文件（含 Notion Page ID 等私人資訊）
+CLAUDE.md
+PLAN.md
+V3_待開發清單.md
+工作計畫_多技術棧升級.md
+tests/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
