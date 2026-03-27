@@ -6,10 +6,7 @@
     "name": "kerwin77106",
     "url": "https://github.com/kerwin77106"
   },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/kerwin77106/Claude-Agent-Team.git"
-  },
+  "repository": "https://github.com/kerwin77106/Claude-Agent-Team",
   "keywords": [
     "multi-agent",
     "sdlc",
