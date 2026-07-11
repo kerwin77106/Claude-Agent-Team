@@ -580,10 +580,27 @@ Manager     ──→ 審查、決策、仲裁（不寫程式碼）             
 PM          ──→ 需求分析、任務拆解、產出 Profile（不做技術決策）    [必定啟用]
 SA          ──→ 架構設計、API 規格（不寫程式碼）                   [依 required_agents]
 SE          ──→ 程式碼骨架、Code Review（不實作業務邏輯）          [依 required_agents]
+SECURITY    ──→ 資安審查（injection/授權/密鑰/日誌/依賴，不寫程式碼）[有對外 API 或資料存取時建議]
+QA          ──→ 獨立測試設計與驗證（黑箱/整合/邊界，不改業務邏輯） [有 testing_framework 時建議]
 DBA         ──→ Schema 設計、DB Review（不寫應用層程式碼）         [僅 database.needed=true]
 PG          ──→ 業務邏輯 + 資料存取 + 測試（不修改 SE/DBA 介面）  [依 required_agents]
 Frontend PG ──→ 頁面 + API 串接 + 表單驗證（不碰後端）            [僅 frontend.needed=true]
 ```
+
+## SECURITY Agent — "資安審查員"（新增）
+
+- **職責**：於 `/team-review` 中，SE Review 之後、DBA Review 之前，對程式碼做資安審查。
+- **審查面向**：SQL 注入、輸入驗證/XSS、授權控制（deny-by-default）、密碼雜湊、密鑰管理、
+  日誌敏感資料、CSRF/CORS、不安全反序列化、依賴漏洞。
+- **輸出**：與 SE 相同的 JSON 格式（decision / critical_issues / arch_flaw），error_code 使用 `ERR_SEC_*`。
+- **完整 Prompt**：見 `~/.claude/commands/team-review.md` 步驟 2.5。
+
+## QA Agent — "測試工程師"（新增）
+
+- **職責**：於 `/team-build` 開發完成、編譯測試通過後（步驟 8.7），做獨立驗證。
+- **原則**：不信任 PG 自測，從 FRD 驗收條件與 SPEC 設計整合/黑箱/邊界測試，逐條追溯 FR-xxx。
+- **輸出**：測試檔案 + `.spec/{slug}/qa_report.md`（驗收條件對照表 + 測試統計 + 覆蓋率），error_code 使用 `ERR_QA_*`。
+- **完整 Prompt**：見 `~/.claude/commands/team-build.md` 步驟 8.7。
 
 ## Backend PG vs Frontend PG 不會不同步的原因
 

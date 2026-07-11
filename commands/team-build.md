@@ -500,11 +500,18 @@ ORDER BY occurrence_count DESC LIMIT 10;
 - **modular**：每個 MODULE_INTERFACE 為一個 chunk
 - **script-collection**：每個 FUNCTION_GROUP / SCRIPT_FILE 為一個 chunk
 
-對每個 chunk 分批 spawn PG subagent：
+對所有 chunk **一次平行 spawn PG subagent**（在單一訊息中同時發出全部 PG 的 `Agent` 呼叫，以 Agent Teams 並行執行，取代逐一序列）：
+
+- 所有 PG **共用同一專案目錄**（不使用 git worktree），各自負責不重疊的 service/module 檔案
+  —— chunk 依 arch_contracts 的介面拆分，天生不重疊，故平行寫檔衝突風險低
+- 每個 PG 的 `chunk_id` 於 spawn 時一併指定（= 該 service/module 在 chunk_list 的序號）
+- 共用檔案（pom.xml / package.json 等依賴）**不由各 PG 修改**，改由 Orchestrator 於本步驟結束後統一整併（見下方 additional_dependencies 處理）
+- **若 Agent Teams 環境變數未啟用 → 自動退回逐一序列 spawn**（結果相同，僅速度較慢）
 
 ```
-chunk_id = 1
+平行 spawn（全部同時，不等待前一個完成）：
 for each service/module in chunk_list:
+    chunk_id = 該 service/module 於 chunk_list 的序號
 ```
 
 #### PG subagent Prompt（每次一個 Service/Module）：
@@ -648,8 +655,7 @@ PG 完成 → chunk {chunk_id}/{total}：{chunk_name}，{method_count} 個方法
 ```
 
 ```
-chunk_id++
-end for
+end for（所有 chunk 平行執行，全部完成後才繼續下一步）
 ```
 
 ### 步驟 8：第二輪 — Frontend PG（與 PG 可同時）
@@ -785,6 +791,88 @@ Frontend PG 完成 → {page_count} 個頁面，{api_call_count} 個 API 呼叫
 ★ 測試驗證：{全部通過 | N/M 通過，K 個失敗（已記錄）}
 ```
 
+### 步驟 8.7：★ QA 獨立驗證（條件：`"QA" in required_agents` 且 testing_framework != none）
+
+編譯通過後，spawn 一個**獨立的 QA Agent**，做「黑箱 / 整合」層級驗證——
+不是重跑 PG 自己寫的單元測試，而是站在需求方角度，從 SPEC + FRD 設計 PG 可能沒覆蓋到的案例。
+（若 `"QA" not in required_agents` 或 testing_framework=none → 跳過此步驟。）
+
+#### QA subagent Prompt：
+
+```
+你是 QA Agent（測試工程師），負責獨立驗證開發成果是否真正滿足需求。
+你「不信任」PG 自己寫的測試，要從需求角度設計 PG 可能沒覆蓋到的案例。
+
+## 過去 QA 任務的常見錯誤
+{error_library WHERE agent_type='QA' 清單，無則略}
+
+## 你的輸入
+
+功能需求（驗收條件基準）：
+---
+{Read .spec/{slug}/frd.md 的功能需求清單 + 驗收條件}
+---
+
+API 規格（合約基準）：
+---
+{Read .spec/{slug}/spec.md}
+---
+
+已實作程式碼：
+{Read .spec/{slug}/src/ 下所有原始碼}
+
+## 技術環境
+- 語言：{{primary_language}}
+- 框架：{{framework}}
+- 測試框架：{{testing_framework}}
+- 資料庫：{{database_type}}
+
+## 測試設計原則（Arrange-Act-Assert）
+- 針對 FRD 每一條「驗收條件」設計對應測試（可追溯 FR-xxx）
+- 每個 API 至少涵蓋：正常路徑、邊界值、錯誤/例外路徑、權限/驗證失敗
+- 測「行為」而非實作細節；測試需快速、隔離、可重複
+- 整合 / 持久化測試優先用真實依賴（container），不只靠 mock：
+  - Java/Spring → @SpringBootTest + MockMvc；持久層用 @DataJpaTest + Testcontainers
+  - Python/FastAPI → pytest + TestClient + testcontainers
+  - TypeScript → jest + supertest
+  - 其他 → 依框架慣例
+- 覆蓋率目標：整體（單元 + 整合）≥ 80%（若工具可量測，如 JaCoCo）
+- 使用可讀性斷言（AssertJ assertThat / jsonPath 驗證 JSON 回應）
+
+## 你的任務
+A. 依上述原則補寫「整合 / 端對端 / 邊界」測試（寫入專案測試目錄）
+B. 執行完整測試套件，收集結果與（若可）覆蓋率
+C. 對照 FRD 驗收條件，逐條標記「已驗證通過 / 未通過 / 未覆蓋」
+
+## 輸出方式（使用 Write 工具寫檔）
+1. 測試檔案 → 寫入專案測試目錄
+2. `.spec/{slug}/qa_report.md`，內容：
+   - FRD 驗收條件對照表（FR-xxx | 測試案例 | 結果）
+   - 測試統計（新增 N 個測試，通過 M，失敗 K）
+   - 覆蓋率（若有）
+   - 未覆蓋 / 有疑慮的項目清單
+
+寫完後回覆一行摘要：
+「QA 完成：新增 {N} 個測試，通過 {M}/{總數}，覆蓋率 {X}%，{K} 個驗收條件未通過，報告見 .spec/{slug}/qa_report.md」
+```
+
+**Orchestrator 讀取 qa_report.md 後，batch INSERT 到 MySQL（1 次 MCP 呼叫）：**
+```sql
+INSERT INTO spec_artifacts (task_id, artifact_type, content, version, status, created_by)
+VALUES ({task_id}, 'QA_REPORT', '{qa_report 摘要 + 對照表}', 1, 'DRAFT', 'QA');
+```
+
+#### 處理：
+- 全部通過 → 繼續步驟 9
+- 有失敗 / 驗收條件未通過 → **記錄，不阻塞**（交由 /team-review 的 SE/Manager 判斷是否退回）
+  - 失敗數 ≤ 3：可 spawn PG 修正後重跑 QA（最多 1 次）
+  - 失敗數 > 3：記錄清單，直接進 REVIEWING
+
+**Orchestrator 摘要：**
+```
+★ QA 獨立驗證：新增 {N} 測試，通過 {M}/{總數}，{K} 條驗收條件未通過（已記錄）
+```
+
 ### 步驟 9：產出操作說明文件（⚠️ 不可跳過）
 
 編譯通過後，spawn Documentation Agent 產出 `README.md`：
@@ -887,9 +975,10 @@ VALUES ({task_id}, 'DEVELOPING', 'REVIEWING', 'SYSTEM',
 驗證結果：
   {驗證指令} — {通過 | 失敗}
   {測試指令} — {全部通過 | N/M 通過 | 跳過}
+  {若有 QA：🧪 QA 獨立驗證 — 新增 {N} 測試，通過 {M}/{總數}，{K} 條驗收未通過}
 
 後續可使用：
-  • /team-review  — SE + DBA + Manager 三層審查
+  • /team-review  — SE +{若有 SECURITY： 資安 +} DBA + Manager 多層審查
 ```
 
 ---

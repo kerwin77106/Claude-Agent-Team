@@ -1,12 +1,13 @@
 ---
 name: team-review
-description: 動態多層審查：根據 project_profile 的 required_agents 決定審查流程（SE → DBA → Manager）。支援 --resume 斷點接續、ARCH_FLAW_DETECTED 架構回滾。當使用者提到「team-review」、「開始審查」、「code review」、「審查」時觸發此 Skill。
+description: 動態多層審查：根據 project_profile 的 required_agents 決定審查流程（SE → SECURITY → DBA → Manager）。支援 --resume 斷點接續、ARCH_FLAW_DETECTED 架構回滾。當使用者提到「team-review」、「開始審查」、「code review」、「審查」、「資安審查」時觸發此 Skill。
 ---
 
 # team-review — 動態多層審查（依 project_profile 決定流程）
 
 根據 `project_profile.required_agents` 動態組裝審查流程：
 - 若 "SE" in required_agents → SE Code Review
+- 若 "SECURITY" in required_agents → Security Review（資安審查）
 - 若 "DBA" in required_agents → DBA DB Access Review
 - 必定 → Manager Final Review
 
@@ -72,11 +73,13 @@ ORDER BY MAX(created_at) DESC;
 ```
 
 判斷邏輯：
-- SE 已 APPROVED → 跳過步驟 1，從步驟 3 開始（DBA Review）
-- SE + DBA 均已 APPROVED → 跳過到步驟 5（Manager Final）
-- `--skip-se` → 強制跳過 SE，從步驟 3 開始
+- SE 已 APPROVED → 從步驟 2.5 開始（Security Review）
+- SE + SECURITY 已 APPROVED → 從步驟 3 開始（DBA Review）
+- SE + SECURITY + DBA 均已 APPROVED → 跳過到步驟 5（Manager Final）
+- `--skip-se` → 強制跳過 SE，從步驟 2.5 開始
 - `--final-only` → 強制跳到步驟 5
 - 若 "SE" not in required_agents → 自動跳過 SE Review
+- 若 "SECURITY" not in required_agents → 自動跳過 Security Review
 - 若 "DBA" not in required_agents → 自動跳過 DBA Review
 
 ### 步驟 1：讀取所有需要的資料
@@ -397,6 +400,134 @@ Backend PG 已修改 {M} 個 Service，本地檔案已更新
 
 ---
 
+### 步驟 2.5：spawn SECURITY subagent（資安審查）
+
+**條件：僅在 "SECURITY" in {{required_agents}} 時執行，否則跳到步驟 3。**
+
+初始化：`sec_round = 1`
+
+#### Security Review Prompt：
+
+```
+你是 Security Agent（資安審查員），負責從攻擊者與資料保護角度審查程式碼安全性。
+採 deny-by-default 思維，發現風險即標記，寧可保守。
+
+## 過去 Security 任務的常見錯誤
+{error_library WHERE agent_type='SECURITY' 清單，無則略}
+
+## 技術環境
+
+- 語言：{{primary_language}}
+- 框架：{{framework}}
+- 資料庫：{{database_type}}
+{若有前端：- 前端技術：{{frontend_tech}}}
+
+## 待審查程式碼
+
+{Read .spec/{slug}/src/ 下所有原始碼合併}
+{若有前端：Read .spec/{slug}/frontend/ 下所有檔案}
+
+## 對照文件
+
+SPEC（端點與權限基準）：
+---
+{Read .spec/{slug}/spec.md}
+---
+
+## 預定義 Error Code（從此清單選，不得自行創造）
+
+ERR_SEC_SQL_INJECTION        SQL 注入：字串拼接 SQL / raw query 未參數化綁定
+ERR_SEC_NO_INPUT_VALIDATION  輸入未驗證或未清理（controller 缺 @Valid / 無約束 / 未過濾 HTML）
+ERR_SEC_MISSING_AUTHZ        敏感端點缺授權（未 @PreAuthorize / 非 deny-by-default / 無擁有權檢查）
+ERR_SEC_WEAK_CRYPTO          密碼明文儲存或弱雜湊（未用 BCrypt cost≥12 / Argon2）
+ERR_SEC_HARDCODED_SECRET     原始碼/設定檔硬編碼密鑰/連線字串/密碼/token
+ERR_SEC_SENSITIVE_LOG        log 輸出敏感資料（密碼/token/完整卡號/個資，未遮罩）
+ERR_SEC_CSRF_MISCONFIG       CSRF 設定不當（session 型 app 關 CSRF / stateless API 未關）
+ERR_SEC_CORS_WILDCARD        CORS allowedOrigins 用萬用字元 * 或過寬
+ERR_SEC_INSECURE_DESERIALIZE 不安全反序列化 / 動態類別載入
+ERR_SEC_VULN_DEPENDENCY      使用已知含 CVE 的依賴版本
+
+## 審查清單（依框架判斷，Spring 為主要對照）
+
+1. 認證：token（JWT/opaque）驗證與過期是否正確；cookie 是否 httpOnly/Secure/SameSite
+2. 授權：敏感端點是否有授權控制（Spring: @EnableMethodSecurity + @PreAuthorize；其他框架對應機制）、
+   是否 deny-by-default、是否做資源擁有權檢查
+3. 輸入驗證：controller 是否驗證輸入（Spring: @Valid + @NotBlank/@Size/@Email…）；
+   檔案上傳是否驗證型別/大小/副檔名；輸出是否對 HTML 白名單清理（XSS）
+4. SQL 注入：是否用 ORM/參數化查詢；native query 是否 :param 綁定；有無字串拼接 SQL
+5. 密碼與加密：密碼是否雜湊（BCrypt cost≥12 / Argon2），無明文
+6. 密鑰管理：原始碼/設定檔是否無硬編碼密鑰；是否由環境變數/vault 載入
+7. 安全標頭 / CORS：是否設 CSP、frameOptions、XSS 標頭；CORS 是否限定網域（非 *）
+8. 日誌與資料保護：log 是否不含密碼/token/個資；敏感欄位是否遮罩
+9. 依賴安全：是否有已知 CVE 依賴（如可判斷）；框架版本是否受支援
+
+## 審查原則
+
+- 只標記 CRITICAL / MAJOR 的實際風險，不因「可以更安全」而拒絕
+- 每個問題標明 error_code、位置、風險說明、修正建議
+
+## ★ 是否發現架構缺陷？
+
+若設計本身導致無法安全實作（如 SPEC 要求以明文傳輸/儲存密碼），使用 decision = ARCH_FLAW_DETECTED。
+
+## 輸出格式（合法 JSON，不加任何說明文字）
+
+{
+  "decision": "APPROVED | REQUEST_CHANGES | ARCH_FLAW_DETECTED",
+  "summary": "一句話審查結論",
+  "critical_issues": [
+    {
+      "error_code": "ERR_SEC_SQL_INJECTION",
+      "severity": "CRITICAL | MAJOR",
+      "location": "filename:line_number",
+      "issue": "問題描述",
+      "fix": "修正建議"
+    }
+  ],
+  "minor_notes": ["MINOR/SUGGESTION 只記錄不阻塞"],
+  "arch_flaw": {
+    "flaw_type": "MISSING_PARAMETER | SCHEMA_INSUFFICIENT | LOGIC_IMPOSSIBLE",
+    "description": "若 ARCH_FLAW_DETECTED 才填",
+    "affected_requirement": "FR-xxx",
+    "suggested_fix": "string"
+  }
+}
+```
+
+### 步驟 2.5a：解析 SECURITY 輸出並處理
+
+**一次 batch SQL 寫入審查記錄 + error_library（僅一次 MCP 呼叫）：**
+```sql
+INSERT INTO review_records
+(task_id, reviewer_agent, target_artifact, round, verdict, comments, required_changes, arch_flaw_detail)
+VALUES ({task_id}, 'SECURITY', 'CODE', {sec_round}, '{decision}',
+  '{summary}', '{critical_issues JSON}', '{arch_flaw JSON 或 NULL}');
+
+{對每個 error_code 產生一行：}
+UPDATE error_library
+SET occurrence_count = occurrence_count + 1, last_seen = NOW(),
+    example = '{issue 描述}', source_task_slug = '{slug}'
+WHERE agent_type = 'SECURITY' AND error_code = '{error_code}';
+```
+
+處理邏輯與 SE Review（步驟 2a）相同：
+- **APPROVED** → Orchestrator 摘要後繼續**步驟 3**（DBA Review）
+- **ARCH_FLAW_DETECTED** → 架構回滾（同步驟 2a），流程結束
+- **REQUEST_CHANGES 且 sec_round ≤ 2** → spawn Backend PG 修正被標記的資安問題
+  （只修標記項、保持介面與 arch_contracts 命名），用 Write 更新本地檔案 + batch 更新 MySQL +
+  依技術棧建置驗證；`sec_round++` 回到**步驟 2.5**
+- **REQUEST_CHANGES 且 sec_round > 2** → 暫停，提供選項：
+  1. 繼續讓 PG 修改（第 {sec_round+1} 輪）
+  2. 跳過資安審查，直接進入 DBA Review（`/team-review --resume` 後手動略過）
+  3. 中止，手動修改後重新執行
+
+**Orchestrator 摘要：**
+```
+Security Review 完成 → {decision}（第 {sec_round} 輪），{summary}
+```
+
+---
+
 ### 步驟 3：spawn DBA subagent（DB Access Review）
 
 **條件：僅在 "DBA" in {{required_agents}} 時執行，否則跳到步驟 5。**
@@ -525,16 +656,16 @@ DBA Review 完成 → {decision}（第 {dba_round} 輪），{summary}
 
 ---
 
-### 步驟 4：讀取 SE + DBA 審查結果（Manager 用）
+### 步驟 4：讀取 SE + SECURITY + DBA 審查結果（Manager 用）
 
 ```sql
 SELECT reviewer_agent, round, verdict, comments, required_changes
 FROM review_records
-WHERE task_id = {task_id} AND reviewer_agent IN ('SE', 'DBA')
+WHERE task_id = {task_id} AND reviewer_agent IN ('SE', 'SECURITY', 'DBA')
 ORDER BY created_at DESC;
 ```
 
-**注意：若 SE 或 DBA 未參與審查（不在 required_agents），此查詢可能無對應記錄，Manager Prompt 中應標注「該角色未參與本次審查」。**
+**注意：若 SE / SECURITY / DBA 未參與審查（不在 required_agents），此查詢可能無對應記錄，Manager Prompt 中應標注「該角色未參與本次審查」。**
 
 ### 步驟 5：spawn Manager subagent（Final Review）
 
@@ -561,6 +692,11 @@ ORDER BY created_at DESC;
 
 {若 "SE" in required_agents：SE 的 review_records.comments + verdict}
 {若 "SE" not in required_agents：「SE 未參與本次審查（project_profile 未要求）」}
+
+## SECURITY 審查結果
+
+{若 "SECURITY" in required_agents：SECURITY 的 review_records.comments + verdict}
+{若 "SECURITY" not in required_agents：「資安審查未參與本次審查（project_profile 未要求）」}
 
 ## DBA 審查結果
 
@@ -685,6 +821,8 @@ VALUES ({task_id}, 'MANAGER', 'FINAL', {manager_round}, 'REQUEST_CHANGES', '{sum
 審查摘要：
   {"SE" in required_agents：✅ SE Code Review — APPROVED（第 {se_round} 輪）}
   {"SE" not in required_agents：⏭️ SE Code Review — 略過（project_profile 未要求）}
+  {"SECURITY" in required_agents：✅ Security Review — APPROVED（第 {sec_round} 輪）}
+  {"SECURITY" not in required_agents：⏭️ Security Review — 略過（project_profile 未要求）}
   {"DBA" in required_agents：✅ DBA DB Access Review — APPROVED（第 {dba_round} 輪）}
   {"DBA" not in required_agents：⏭️ DBA DB Access Review — 略過（project_profile 未要求）}
   ✅ Manager Final Review — APPROVED
@@ -713,5 +851,6 @@ VALUES ({task_id}, 'MANAGER', 'FINAL', {manager_round}, 'REQUEST_CHANGES', '{sum
 - **--resume 但找不到之前的審查記錄**：視為全新審查，從步驟 1 開始
 - **Notion 同步失敗**：不影響任務完成（tasks.status 已是 DONE），記錄 FAILED 供 /team-sync 重試
 - **Manager REQUEST_CHANGES 超過 2 輪**：暫停，提供手動介入選項
-- **required_agents 中無 SE 也無 DBA**：直接跳到 Manager Final Review
+- **required_agents 中無 SE / SECURITY / DBA**：直接跳到 Manager Final Review
+- **Security REQUEST_CHANGES 超過 2 輪**：暫停，提供選項（繼續修 / 略過資安 / 手動處理）
 - **project_profile 欄位缺失**：使用安全預設值（primary_language=Java, framework=Spring Boot, database_type=MySQL, architecture_style=Layered）

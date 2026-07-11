@@ -92,9 +92,10 @@ WHERE id = {task_id};
 - 查詢 error_library → 注入 DBA / SE Prompt（步驟 4）
 - DBA + SE 並行（或依序 fallback）（步驟 4）
 - 一致性驗證（步驟 5）
-- Backend PG per-service chunking（步驟 6）
-- Frontend PG（若 `JSON_EXTRACT(project_profile, '$.frontend.needed') = true`）（步驟 7）
-- mvn compile + mvn test 驗證（步驟 8）
+- Backend PG **平行 fan-out**（依 arch_contracts 拆 chunk，一次平行 spawn；步驟 6~7）
+- Frontend PG（若 `JSON_EXTRACT(project_profile, '$.frontend.needed') = true`）（步驟 8）
+- compile + test 驗證（步驟 8.5）
+- 🧪 QA 獨立驗證（步驟 8.7，若 required_agents 含 QA）
 - ⚠️ **spawn Documentation Agent 產出 README.md 操作說明文件（步驟 9，不可跳過）**
 - 更新任務狀態 DEVELOPING → REVIEWING（步驟 10）
 
@@ -111,6 +112,7 @@ WHERE id = {task_id};
 
 **完全按照 `team-review.md` 的步驟 0 ~ 步驟 5a 執行**，包含：
 - SE Code Review（含 Frontend 交叉驗證）
+- Security Review（步驟 2.5，若 required_agents 含 SECURITY）
 - REJECTED → 自動 spawn PG 修改（最多 2 輪）
 - DBA DB Access Review
 - Manager Final Review
@@ -120,7 +122,7 @@ WHERE id = {task_id};
 
 完成後顯示摘要：
 ```
-✅ [3/4] team-review 完成 → SE ✅ DBA ✅ Manager ✅
+✅ [3/4] team-review 完成 → SE ✅{ 資安 ✅（若有）} DBA ✅ Manager ✅
 ```
 
 ### 步驟 4.5：Notion 同步（★ 獨立步驟，不可跳過）
@@ -215,8 +217,8 @@ UPDATE tasks SET notion_sync_status = 'FAILED' WHERE id = {task_id};
 
 執行摘要：
   ✅ [1/4] team-design  — SPEC {api_count} 個 API + ARCH {class_count} 個類別
-  ✅ [2/4] team-build   — DBA {table_count} 表 + SE {file_count} 檔 + PG {chunk_count} chunks + compile ✅ + test ✅ + 📖 README.md
-  ✅ [3/4] team-review  — SE({se_rounds}輪) + DBA({dba_rounds}輪) + Manager APPROVED + compile ✅ + test ✅
+  ✅ [2/4] team-build   — DBA {table_count} 表 + SE {file_count} 檔 + PG {chunk_count} chunks（平行）{+ 🧪 QA {qa_pass}/{qa_total}} + compile ✅ + test ✅ + 📖 README.md
+  ✅ [3/4] team-review  — SE({se_rounds}輪){ + 資安({sec_rounds}輪)} + DBA({dba_rounds}輪) + Manager APPROVED + compile ✅ + test ✅
   {✅ [4/4] Notion 同步  — {notion_url} | ⚠️ [4/4] Notion 同步失敗，可用 /team-sync 重試}
 
 可用 /team-status {slug} 查看完整詳情。

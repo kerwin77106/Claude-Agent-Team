@@ -449,7 +449,7 @@ Manager 要求：
 
 後續可使用：
   • /team-build   — DBA + SE 並行 + Backend/Frontend PG 實作
-  • /team-review  — 三層審查
+  • /team-review  — 多層審查（SE → 資安 → DBA → Manager）
   • /team-run     — 一鍵到底
 ```
 

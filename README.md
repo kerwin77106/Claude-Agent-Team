@@ -1,26 +1,28 @@
 # AI Agent Team
 
-Multi-Agent 軟體開發協作系統 — 透過 Claude Code Skill 驅動 7 個 AI Agent 角色，自動完成從需求分析到程式碼審查的完整 SDLC 流程。
+Multi-Agent 軟體開發協作系統 — 透過 Claude Code Skill 驅動 9 個 AI Agent 角色，自動完成從需求分析到程式碼審查的完整 SDLC 流程。
 
 ## 特色
 
-- **7 個 Agent 角色**：Manager / PM / SA / SE / DBA / Backend PG / Frontend PG
+- **9 個 Agent 角色**：Manager / PM / SA / SE / SECURITY / QA / DBA / Backend PG / Frontend PG
 - **多技術棧支援**：Java / Python / TypeScript / C# / Go / PowerShell
-- **動態組隊**：PM 根據需求自動決定需要哪些 Agent
+- **動態組隊**：PM 根據需求自動決定需要哪些 Agent（含是否納入 SECURITY / QA）
 - **架構契約鎖定**：SA 定義的介面經 Manager 核准後鎖定，防止下游 Agent 產出不一致
+- **平行開發**：Backend PG 依 arch_contracts 自動拆 chunk，一次平行 fan-out（共用目錄，非 git worktree）
+- **獨立 QA 驗證**：開發後由 QA Agent 從需求角度設計整合/邊界測試，不信任 PG 自測
 - **錯誤學習機制**：跨任務累積常見錯誤，Agent 越用越聰明
-- **三層審查**：SE Code Review → DBA DB Access Review → Manager Final Review
+- **多層審查**：SE Code Review → 資安審查 → DBA DB Access Review → Manager Final Review
 
 ## 流程總覽
 
 ```
-/team-start "需求描述"          PM 分析需求 + Manager 審查
+/team-start "需求描述"          PM 分析需求 + Manager 審查（決定是否納入 SECURITY / QA）
         ↓
 /team-design                   SA 設計架構 + Manager 審查 → 鎖定 arch_contracts
         ↓
-/team-build                    DBA + SE 並行 → Backend PG + Frontend PG 並行
+/team-build                    DBA + SE 並行 → Backend PG（平行 fan-out）+ Frontend PG → QA 獨立驗證
         ↓
-/team-review                   SE → DBA → Manager 三層審查
+/team-review                   SE → 資安 → DBA → Manager 多層審查
 ```
 
 或一鍵到底：`/team-run`

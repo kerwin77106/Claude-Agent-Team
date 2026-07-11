@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS arch_contracts (
 CREATE TABLE IF NOT EXISTS review_records (
     id                  BIGINT          AUTO_INCREMENT PRIMARY KEY,
     task_id             BIGINT          NOT NULL               COMMENT '關聯任務',
-    reviewer_agent      VARCHAR(20)     NOT NULL               COMMENT 'MANAGER | SE | DBA',
+    reviewer_agent      VARCHAR(20)     NOT NULL               COMMENT 'MANAGER | SE | SECURITY | DBA',
     target_artifact     VARCHAR(30)     NOT NULL               COMMENT '被審查的 artifact 類型',
     round               INT             NOT NULL DEFAULT 1     COMMENT '審查輪次',
     verdict             VARCHAR(30)     NOT NULL               COMMENT 'APPROVED | APPROVED_WITH_COMMENTS | REJECTED | ARCH_FLAW_DETECTED',
@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS iteration_log (
 -- ============================================================
 CREATE TABLE IF NOT EXISTS error_library (
     id                  BIGINT          AUTO_INCREMENT PRIMARY KEY,
-    agent_type          VARCHAR(20)     NOT NULL               COMMENT 'PM | SA | SE | DBA | BACKEND_PG | FRONTEND_PG',
+    agent_type          VARCHAR(20)     NOT NULL               COMMENT 'PM | SA | SE | SECURITY | QA | DBA | BACKEND_PG | FRONTEND_PG',
     error_code          VARCHAR(50)     NOT NULL               COMMENT '標準化代碼，如 ERR_PG_NO_TRANSACTION',
     error_pattern       VARCHAR(300)    NOT NULL               COMMENT '人類可讀的錯誤描述',
     prevention          TEXT            NOT NULL               COMMENT '預防方法，注入下次 subagent 的 Prompt',
@@ -209,7 +209,22 @@ VALUES
     ('FRONTEND_PG', 'ERR_FE_NO_ERROR_HANDLER',      '未處理 API 錯誤回應',              '依 Error Handler 定義的格式處理 error.code + error.message', 0),
 
     -- Cross-validation
-    ('SE', 'ERR_API_CONTRACT_MISMATCH', 'Backend/Frontend API 合約不一致',  'SE Review 時交叉比對 Backend 和 Frontend 的 API 欄位名', 0)
+    ('SE', 'ERR_API_CONTRACT_MISMATCH', 'Backend/Frontend API 合約不一致',  'SE Review 時交叉比對 Backend 和 Frontend 的 API 欄位名', 0),
+
+    -- SECURITY Agent（資安審查員）
+    ('SECURITY', 'ERR_SEC_SQL_INJECTION',       'SQL 注入風險（字串拼接查詢）',        '使用 ORM/參數化查詢，native query 用 :param 綁定，禁止字串拼接 SQL', 0),
+    ('SECURITY', 'ERR_SEC_MISSING_AUTHZ',       '敏感端點缺少授權控制',                '敏感端點加授權（@PreAuthorize 等），採 deny-by-default，做資源擁有權檢查', 0),
+    ('SECURITY', 'ERR_SEC_HARDCODED_SECRET',    '硬編碼密鑰/連線字串/密碼',            '密鑰改由環境變數/vault 載入，不進原始碼與設定檔', 0),
+    ('SECURITY', 'ERR_SEC_SENSITIVE_LOG',       'log 輸出敏感資料',                    '不記錄密碼/token/個資/完整卡號，敏感欄位遮罩', 0),
+    ('SECURITY', 'ERR_SEC_NO_INPUT_VALIDATION', '輸入未驗證或未清理',                  'controller 加輸入驗證（@Valid 等），輸出對 HTML 做白名單清理防 XSS', 0),
+    ('SECURITY', 'ERR_SEC_WEAK_CRYPTO',         '密碼明文儲存或弱雜湊',                '密碼用 BCrypt(cost≥12) 或 Argon2，不明文儲存', 0),
+    ('SECURITY', 'ERR_SEC_CORS_WILDCARD',       'CORS 使用萬用字元或過寬',             'allowedOrigins 限定具體網域，正式環境禁止 *', 0),
+
+    -- QA Agent（測試工程師）
+    ('QA', 'ERR_QA_MISSING_ACCEPTANCE_TEST', '驗收條件缺少對應測試',              'FRD 每條驗收條件都要有可追溯（FR-xxx）的測試案例', 0),
+    ('QA', 'ERR_QA_NO_BOUNDARY_TEST',        '缺少邊界/錯誤路徑測試',            '每個 API 涵蓋正常、邊界值、錯誤/例外、權限失敗路徑', 0),
+    ('QA', 'ERR_QA_MOCK_ONLY',               '只用 mock 未做整合測試',          '整合/持久層測試用真實依賴（Testcontainers 等），不只靠 mock', 0),
+    ('QA', 'ERR_QA_LOW_COVERAGE',            '測試覆蓋率不足',                  '整體（單元+整合）覆蓋率目標 ≥80%（若工具可量測）', 0)
 
 ON DUPLICATE KEY UPDATE error_pattern = VALUES(error_pattern);
 

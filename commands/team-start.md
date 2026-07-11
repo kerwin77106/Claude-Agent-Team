@@ -137,6 +137,8 @@ SPEC 檔案內容（請完整閱讀並分析）：
   - 必定包含：PM, SA, SE, PG
   - 若 database.needed=true → 加入 DBA
   - 若 frontend.needed=true → 加入 FRONTEND_PG
+  - 若 testing_framework != none → 加入 QA（開發後獨立測試驗證）
+  - 若 database.needed=true 或 project_type in (api-service, web-app)（有對外 API 或資料存取）→ 加入 SECURITY（資安審查）
 
 合理組合參考（禁止不相容的組合）：
   java + spring-boot + maven/gradle + mysql/postgresql/mssql/oracle
@@ -157,8 +159,10 @@ profile.json 格式：
   "build_tool": "maven | gradle | npm | pip | dotnet | none",
   "architecture_style": "layered | modular | script-collection | microservices",
   "testing_framework": "junit | pytest | jest | pester | none",
-  "required_agents": ["PM", "SA", "SE", "DBA", "PG", "FRONTEND_PG"]
+  "required_agents": ["PM", "SA", "SE", "DBA", "QA", "SECURITY", "PG", "FRONTEND_PG"]
 }
+
+（required_agents 為子集，依上方判斷邏輯動態決定；QA、SECURITY 視需求納入）
 
 ### 任務 C：產出 FRD
 
@@ -271,7 +275,7 @@ Read .spec/{slug}/profile.json → profile_json
 2. primary_language 和 framework 的搭配是否合理（不可出現 python + spring-boot 等不相容組合）
 3. database.needed 是否正確（有資料持久化需求卻設為 false？）
 4. frontend.needed 是否正確（有畫面需求卻設為 false？）
-5. required_agents 是否完整（有資料庫卻缺少 DBA？有前端卻缺少 FRONTEND_PG？）
+5. required_agents 是否完整（有資料庫卻缺少 DBA？有前端卻缺少 FRONTEND_PG？有對外 API/資料存取卻缺少 SECURITY？有測試框架卻缺少 QA？）
 6. architecture_style 是否適合 project_type 和需求規模
 
 ## 輸出格式
@@ -391,7 +395,7 @@ Manager 要求：
 後續可使用：
   • /team-design  — SA 系統設計 + Manager 審查架構
   • /team-build   — DBA + SE 並行 + PG 實作
-  • /team-review  — 三層審查
+  • /team-review  — 多層審查（SE → 資安 → DBA → Manager）
   • /team-run     — 一鍵到底（design → build → review）
 ```
 
