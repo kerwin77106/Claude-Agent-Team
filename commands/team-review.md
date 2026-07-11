@@ -751,7 +751,7 @@ VALUES ({task_id}, 'REVIEWING', 'DONE', 'MANAGER', 'Final Review APPROVED');
 **嘗試同步 Notion（⚠️ 此步驟不可跳過）：**
 
 > **重要**：此步驟是 team-review 完成流程的必要環節。
-> - 必須使用 `mcp__claude_ai_Notion` 整合（notion-fetch / notion-create-pages），**不可**使用 `mcp__notion__API-*` 或 `mcp__notion-api__API-*`（無權限）。
+> - 必須使用 `mcp__Notion-Multi-MCP__intumit_*` 整合（intumit_retrieve_database / intumit_create_page / intumit_search），**不可**使用 `mcp__claude_ai_Notion__*`、`mcp__notion__API-*` 或 `mcp__notion-api__API-*`（無權限或已棄用）。
 > - 若從 `/team-run` 呼叫，此步驟由 team-run 步驟 4.5 獨立執行，team-review 可跳過此處。
 > - 若直接執行 `/team-review`（非 team-run），則必須在此處完成 Notion 同步。
 
@@ -765,7 +765,7 @@ VALUES ({task_id}, 'REVIEWING', 'DONE', 'MANAGER', 'Final Review APPROVED');
 - data_source_id: `79e0a629-0606-4dc6-815f-acdee7f803a0`
 - 資料庫 ID: `108640b9-c685-4d50-b4d3-e66182ad88ff`
 
-用 `mcp__claude_ai_Notion__notion-fetch` 確認資料庫可存取並取得最新 schema。
+用 `mcp__Notion-Multi-MCP__intumit_retrieve_database` 確認資料庫可存取並取得最新 schema。
 
 **步驟 5b-2：建立主頁面 + 子頁面**
 
@@ -775,7 +775,7 @@ VALUES ({task_id}, 'REVIEWING', 'DONE', 'MANAGER', 'Final Review APPROVED');
 > 詳細格式和欄位對應見 `team-sync.md`。
 
 執行步驟：
-1. 用 `mcp__claude_ai_Notion__notion-create-pages` 建立主頁面（properties + content 依 team-sync.md 步驟 2d）
+1. 用 `mcp__Notion-Multi-MCP__intumit_create_page` 建立主頁面（properties + content 依 team-sync.md 步驟 2d）
 2. 記錄 `notion_main_page_id`
 3. 建立 6 個子頁面（依 team-sync.md 步驟 2e，parent = notion_main_page_id）
 4. 若 Cloudflare 限流，每批間隔 5-10 秒，分批建立

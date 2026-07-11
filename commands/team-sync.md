@@ -23,13 +23,13 @@ description: 手動同步 MySQL 中的任務資料到 Notion，支援重試失�
 ## 前置條件
 
 - Notion MCP 已連線
-- **⚠️ 必須使用 `mcp__claude_ai_Notion` 整合**（notion-fetch / notion-create-pages / notion-search）
-- **不可**使用 `mcp__notion__API-*` 或 `mcp__notion-api__API-*`（這兩個整合無權限存取 AI Agent 文件中心資料庫）
+- **⚠️ 必須使用 `mcp__Notion-Multi-MCP__intumit_*` 整合**（intumit_retrieve_database / intumit_create_page / intumit_search / intumit_update_page）
+- **不可**使用 `mcp__claude_ai_Notion__*`、`mcp__notion__API-*` 或 `mcp__notion-api__API-*`（無權限或已棄用）
 - 從 memory 讀取 `reference_notion_agent_doc_center.md` 取得資料庫 data_source_id
 - **★ 硬編碼 fallback（若 memory 不存在或讀取失敗）：**
   - data_source_id: `79e0a629-0606-4dc6-815f-acdee7f803a0`
   - 資料庫 ID: `108640b9-c685-4d50-b4d3-e66182ad88ff`
-- 若以上皆失敗，用 `mcp__claude_ai_Notion__notion-search` 搜尋「AI Agent 文件中心」取得資料庫
+- 若以上皆失敗，用 `mcp__Notion-Multi-MCP__intumit_search` 搜尋「AI Agent 文件中心」取得資料庫
 
 ---
 
@@ -121,7 +121,7 @@ ORDER BY created_at;
 > **⚠️ 統一頁面模板**：所有任務的 Notion 頁面必須遵循以下標準格式，確保一致性。
 > 範例參考：「建立員工請假系統123」頁面。
 
-使用 `mcp__claude_ai_Notion__notion-create-pages` 建立任務頁面。
+使用 `mcp__Notion-Multi-MCP__intumit_create_page` 建立任務頁面。
 
 **目標資料庫：** 🤖 AI Agent 文件中心（data_source_id 從 memory 讀取）
 
@@ -212,7 +212,7 @@ icon: "✅"（若 DONE）或 "🔄"（若進行中）
 
 #### 2e. 建立子頁面（★ 標準 6 頁，不可省略）
 
-對每個子頁面使用 `mcp__claude_ai_Notion__notion-create-pages`，parent = notion_main_page_id。
+對每個子頁面使用 `mcp__Notion-Multi-MCP__intumit_create_page`，parent = notion_main_page_id。
 
 > **注意**：若 Cloudflare 限流（429 或 HTML 錯誤），每個子頁面間隔 5-10 秒，或分批建立（每批 2 個）。
 
@@ -326,7 +326,7 @@ Notion 同步完成！
 若 `tasks.notion_page_id` 已有值（之前同步過），使用 `notion-update-page` 更新而非建立新頁面：
 
 ```
-使用 mcp__claude_ai_Notion__notion-update-page：
+使用 mcp__Notion-Multi-MCP__intumit_update_page：
   page_id: {existing notion_page_id}
   command: replace_content
   new_str: {最新內容}

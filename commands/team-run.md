@@ -138,9 +138,9 @@ WHERE id = {task_id};
 
 若 memory 不存在，直接使用上方硬編碼的 data_source_id。
 
-用 `mcp__claude_ai_Notion__notion-fetch` 確認資料庫可存取。
-- **必須使用 `mcp__claude_ai_Notion` 整合**（notion-fetch / notion-create-pages）
-- **不可**使用 `mcp__notion__API-*` 或 `mcp__notion-api__API-*`（無權限）
+用 `mcp__Notion-Multi-MCP__intumit_retrieve_database` 確認資料庫可存取。
+- **必須使用 `mcp__Notion-Multi-MCP__intumit_*` 整合**（intumit_retrieve_database / intumit_create_page）
+- **不可**使用 `mcp__claude_ai_Notion__*`、`mcp__notion__API-*` 或 `mcp__notion-api__API-*`（無權限或已棄用）
 
 **4.5-2：讀取同步所需資料**
 
@@ -177,7 +177,7 @@ Read {project_root}/README.md
 **4.5-3：建立主頁面 + 6 個子頁面**
 
 **完全按照 `team-sync.md` 步驟 2d ~ 2e 定義的標準模板執行。**
-- 用 `mcp__claude_ai_Notion__notion-create-pages` 建立主頁面
+- 用 `mcp__Notion-Multi-MCP__intumit_create_page` 建立主頁面
 - 記錄 `notion_main_page_id`
 - 建立 6 個子頁面（parent = notion_main_page_id）：
   1. 📝 FRD — 功能需求文件
