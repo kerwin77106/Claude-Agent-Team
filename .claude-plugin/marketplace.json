@@ -10,8 +10,8 @@
         "source": "github",
         "repo": "kerwin77106/Claude-Agent-Team"
       },
-      "description": "AI Agent Team — Multi-Agent 軟體開發協作系統。支援 PM/SA/SE/DBA/PG 七角色動態組隊，涵蓋需求分析、架構設計、程式碼生成、三層審查完整 SDLC 流程。支援 Java/Python/TypeScript/C#/Go/PowerShell 多技術棧。",
-      "version": "2.0.0",
+      "description": "AI Agent Team — Multi-Agent 軟體開發協作系統。PM/SA/SE/SECURITY/QA/DBA/PG 九角色動態組隊，涵蓋需求分析、架構設計、平行程式碼生成、QA 獨立驗證、多層審查（含資安）完整 SDLC 流程。支援 Java/Python/TypeScript/C#/Go/PowerShell 多技術棧。",
+      "version": "2.1.0",
       "keywords": ["team", "workflow", "agents", "multi-agent", "sdlc", "code-generation"]
     }
   ]

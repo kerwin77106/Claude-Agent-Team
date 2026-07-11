@@ -1,7 +1,7 @@
 {
   "name": "team-workflow",
-  "description": "AI Agent Team — 7 個 Skill 指令驅動的 Multi-Agent 軟體開發協作系統（team-start / team-design / team-build / team-review / team-run / team-status / team-sync）",
-  "version": "2.0.0",
+  "description": "AI Agent Team — 7 個 Skill 指令驅動的 Multi-Agent 軟體開發協作系統（team-start / team-design / team-build / team-review / team-run / team-status / team-sync）。9 角色、平行 fan-out、QA 獨立驗證、資安審查。",
+  "version": "2.1.0",
   "author": {
     "name": "kerwin77106",
     "url": "https://github.com/kerwin77106"
